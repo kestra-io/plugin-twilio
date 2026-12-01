@@ -1,7 +1,7 @@
 package io.kestra.plugin.twilio;
 
-import java.net.Proxy;
 import java.io.IOException;
+import java.net.Proxy;
 import java.net.ServerSocket;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +29,8 @@ import jakarta.inject.Inject;
 
 import static io.kestra.plugin.twilio.notify.TwilioStub.ACCOUNT_SID;
 import static io.kestra.plugin.twilio.notify.TwilioStub.AUTH_TOKEN;
+import static io.kestra.plugin.twilio.notify.TwilioStub.respondsWith;
+import static io.kestra.plugin.twilio.notify.TwilioStub.sending;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -311,5 +313,18 @@ class ProxyTest {
         } finally {
             previous.forEach((k, v) -> v.ifPresentOrElse(value -> System.setProperty(k, value), () -> System.clearProperty(k)));
         }
+    }
+
+    @Test
+    void parseErrorsStayDistinctFromProxyFailures() {
+        var empty = sending(sms(proxy(3128, PASSWORD)), respondsWith(200, ""));
+        var garbage = sending(sms(proxy(3128, PASSWORD)), respondsWith(200, "<html>not json"));
+
+        var emptyException = assertThrows(RuntimeException.class, () -> empty.run(runContextFactory.of(Map.of())));
+        var garbageException = assertThrows(RuntimeException.class, () -> garbage.run(runContextFactory.of(Map.of())));
+
+        assertThat(emptyException.getMessage(), containsString("an empty body"));
+        assertThat(garbageException.getMessage(), containsString("an unparseable body"));
+        assertThat(garbageException.getMessage(), not(containsString("call through proxy")));
     }
 }

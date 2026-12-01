@@ -1,7 +1,7 @@
 package io.kestra.plugin.twilio;
 
-import java.net.Proxy;
 import java.io.IOException;
+import java.net.Proxy;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -14,6 +14,7 @@ import org.apache.hc.core5.http.HttpHost;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 
+import com.fasterxml.jackson.core.JacksonException;
 import com.twilio.exception.ApiConnectionException;
 import com.twilio.http.HttpClient;
 import com.twilio.http.NetworkHttpClient;
@@ -181,6 +182,10 @@ public final class ProxySupport {
 
     public static boolean hasIoCause(Throwable failure) {
         for (var cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof JacksonException) {
+                return false;
+            }
+
             if (cause instanceof IOException) {
                 return true;
             }
