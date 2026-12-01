@@ -25,3 +25,12 @@ Authentication is configured per service.
 `segment.reverseetl.Sync` triggers a manual Reverse ETL sync — `sourceId`, `modelId`, and `subscriptionId` are all required. By default `wait` is `false` (fire-and-forget); set `wait: true` to poll until completion, controlled by `maxDuration` (default 1h) and `pollInterval` (default 5s). Set `errorOnFailing: true` to fail the task when the sync reports an error. Use `segment.reverseetl.Status` to check the status of an already-running sync by `modelId` and `syncId`.
 
 `sendgrid.SendGridMailSend` composes and delivers an email — `from`, `to`, and `sendgridApiKey` are required, plus at least one of `htmlContent` or `textContent`. Optional fields include `cc`, `subject`, `attachments` (files from Kestra internal storage), and `embeddedImages` (inline images for HTML, referenced in `htmlContent` as `<img src="cid:<name>">`, or by `contentId` when set). For flow-triggered execution summaries, use `sendgrid.SendGridMailExecution` instead, which renders a bundled HTML and text template from `executionId`; extend it with `customMessage` and `customFields`.
+
+## Proxy
+
+Every task accepts an optional `proxy` property (`type`, `address`, `port`, `username`, `password`) to reach Twilio, Segment and SendGrid through an HTTP proxy.
+
+- Set `type: HTTP` together with `address` and `port`: the default type is `DIRECT`, which is rejected when an address is set. Without an `address`, no proxy is used.
+- Set `username` and `password` together for Basic proxy authentication. Store them as [secrets](https://kestra.io/docs/concepts/secret).
+- `notify.sms.Send`, `notify.mms.Send`, `notify.rcs.SendMessage` and the SendGrid tasks support HTTP proxies only: `type: SOCKS` is rejected.
+- An explicit `proxy` takes precedence over JVM proxy flags. Without `proxy`, the Twilio Messaging tasks keep following the JVM proxy flags, while the SendGrid tasks ignore them.

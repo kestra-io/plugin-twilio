@@ -12,10 +12,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * In-process HTTP proxy answering 407 until it receives the right Basic {@code Proxy-Authorization}. An authenticated
- * CONNECT is recorded and answered 200 before the tunnel is closed, an authenticated plain request gets a canned body.
- */
+// Answers 407 until the right Basic credentials arrive; an authenticated CONNECT is recorded then the tunnel is closed.
 public final class AuthenticatingProxy implements AutoCloseable {
     private final ServerSocket server;
     private final String expectedAuthorization;

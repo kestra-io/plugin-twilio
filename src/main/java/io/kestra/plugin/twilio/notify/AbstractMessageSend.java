@@ -113,9 +113,14 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
         runContext.logger().debug("Sending Twilio message to {}", rTo);
 
         Message message;
+        var restClient = restClient(rAccountSID, rAuthToken, rProxy);
         try {
-            message = creator.create(restClient(rAccountSID, rAuthToken, rProxy));
+            message = creator.create(restClient);
         } catch (ApiException e) {
+            if (rProxy != null && e.getStatusCode() == null && ProxySupport.hasIoCause(e)) {
+                throw new TwilioApiException("Twilio Messages API call failed: %s".formatted(ProxySupport.failureMessage(rProxy, e)), e);
+            }
+
             // a null status means the SDK never got a usable response, so say that rather than leak a parser error
             if (e.getStatusCode() == null) {
                 throw new TwilioApiException(
@@ -140,6 +145,10 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
             // ApiConnectionException is a sibling of ApiException, not a subclass, so it would escape unwrapped
             var reason = rProxy == null ? e.getMessage() : ProxySupport.failureMessage(rProxy, e);
             throw new TwilioApiException("Twilio Messages API call failed: %s".formatted(reason), e);
+        } finally {
+            if (restClient.getHttpClient() instanceof AutoCloseable closeable) {
+                closeable.close();
+            }
         }
 
         runContext.logger().info("Message sent, sid={} status={}", message.getSid(), message.getStatus());

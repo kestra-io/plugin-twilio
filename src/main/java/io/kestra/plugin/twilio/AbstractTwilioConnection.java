@@ -48,7 +48,7 @@ public abstract class AbstractTwilioConnection extends Task {
     protected HttpConfiguration httpClientConfigurationWithOptions(RunContext runContext) throws IllegalVariableEvaluationException {
         ProxySupport.render(runContext, this.proxy);
 
-        HttpConfiguration.HttpConfigurationBuilder configuration = HttpConfiguration.builder().proxy(this.proxy);
+        var configuration = HttpConfiguration.builder().proxy(this.proxy);
 
         if (this.options != null) {
 
