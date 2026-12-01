@@ -1,5 +1,6 @@
 package io.kestra.plugin.twilio.sendgrid;
 
+import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.stream.Collectors;
 import org.apache.http.entity.ContentType;
 import org.slf4j.Logger;
 
+import com.sendgrid.Client;
 import com.sendgrid.Method;
 import com.sendgrid.Request;
 import com.sendgrid.Response;
@@ -18,6 +20,7 @@ import com.sendgrid.helpers.mail.objects.Content;
 import com.sendgrid.helpers.mail.objects.Email;
 import com.sendgrid.helpers.mail.objects.Personalization;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -25,6 +28,8 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+
+import io.kestra.plugin.twilio.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -70,6 +75,30 @@ import static io.kestra.core.utils.Rethrow.throwFunction;
                     sendgridApiKey: "{{ secret('SENDGRID_API_KEY') }}"
                     subject: "Kestra workflow failed for the flow {{flow.id}} in the namespace {{flow.namespace}}"
                     htmlContent: "Failure alert for flow {{ flow.namespace }}.{{ flow.id }} with ID {{ execution.id }}"
+                """
+        ),
+        @Example(
+            title = "Send an email through an authenticated HTTP proxy.",
+            full = true,
+            code = """
+                id: send_email_via_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: send_email
+                    type: io.kestra.plugin.twilio.sendgrid.SendGridMailSend
+                    from: hello@kestra.io
+                    to:
+                      - hello@kestra.io
+                    sendgridApiKey: "{{ secret('SENDGRID_API_KEY') }}"
+                    subject: "Hello from Kestra"
+                    htmlContent: "<p>Sent through a proxy.</p>"
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: "{{ secret('PROXY_USERNAME') }}"
+                      password: "{{ secret('PROXY_PASSWORD') }}"
                 """
         ),
         @Example(
@@ -174,6 +203,18 @@ public class SendGridMailSend extends Task implements RunnableTask<SendGridMailS
     @PluginProperty(group = "advanced")
     private List<Attachment> embeddedImages;
 
+    @Schema(
+        title = "Proxy",
+        description = """
+            Optional HTTP proxy used to reach SendGrid, with Basic authentication when `username` and `password` are set.
+            Only HTTP proxies are supported (`type: SOCKS` is rejected).
+            Set `type: HTTP` together with `address` and `port`, the default type is `DIRECT`.
+            Without a proxy, the JVM proxy settings are not used.
+            """
+    )
+    @PluginProperty(group = "advanced")
+    private ProxyConfiguration proxy;
+
     @Override
     public Output run(RunContext runContext) throws Exception {
         Thread.currentThread().setContextClassLoader(getClass().getClassLoader());
@@ -219,17 +260,31 @@ public class SendGridMailSend extends Task implements RunnableTask<SendGridMailS
         }
         mail.addPersonalization(personalization);
 
-        SendGrid sendGrid = new SendGrid(runContext.render(this.sendgridApiKey));
+        var rApiKey = runContext.render(this.sendgridApiKey);
+        var rProxy = ProxySupport.renderHttpOnly(runContext, this.proxy);
 
         Request request = new Request();
         request.setMethod(Method.POST);
         request.setEndpoint("mail/send");
         request.setBody(mail.build());
 
-        Response api = sendGrid.api(request);
+        Response api;
+        if (rProxy.isPresent()) {
+            try (var client = new Client(ProxySupport.hc4Client(rProxy.get()))) {
+                api = new SendGrid(rApiKey, client).api(request);
+            } catch (IOException e) {
+                throw new IOException(ProxySupport.failureMessage(rProxy.get(), e), e);
+            }
+        } else {
+            api = new SendGrid(rApiKey).api(request);
+        }
         String body = api.getBody();
         Map<String, String> headers = api.getHeaders();
         int statusCode = api.getStatusCode();
+
+        if (statusCode == 407 && rProxy.isPresent()) {
+            throw new IllegalStateException(ProxySupport.authenticationFailed(rProxy.get()));
+        }
 
         if (statusCode / 100 != 2) {
             throw new RuntimeException("SendGrid API failed with status code: " + statusCode + " and body: " + body);

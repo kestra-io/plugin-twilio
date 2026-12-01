@@ -15,6 +15,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.twilio.AbstractTwilioConnection;
+import io.kestra.plugin.twilio.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -104,6 +105,8 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
             throw new IllegalArgumentException("body is required");
         }
 
+        var rProxy = ProxySupport.renderHttpOnly(runContext, proxy).orElse(null);
+
         var creator = creator(runContext, rTo, rBody.orElse(null));
         configureCreator(runContext, creator, rBody);
 
@@ -111,7 +114,7 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
 
         Message message;
         try {
-            message = creator.create(restClient(rAccountSID, rAuthToken));
+            message = creator.create(restClient(rAccountSID, rAuthToken, rProxy));
         } catch (ApiException e) {
             // a null status means the SDK never got a usable response, so say that rather than leak a parser error
             if (e.getStatusCode() == null) {
@@ -135,7 +138,8 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
             );
         } catch (TwilioException e) {
             // ApiConnectionException is a sibling of ApiException, not a subclass, so it would escape unwrapped
-            throw new TwilioApiException("Twilio Messages API call failed: %s".formatted(e.getMessage()), e);
+            var reason = rProxy == null ? e.getMessage() : ProxySupport.failureMessage(rProxy, e);
+            throw new TwilioApiException("Twilio Messages API call failed: %s".formatted(reason), e);
         }
 
         runContext.logger().info("Message sent, sid={} status={}", message.getSid(), message.getStatus());
@@ -177,10 +181,15 @@ public abstract class AbstractMessageSend extends AbstractTwilioConnection imple
     }
 
     /** Public so tests can stub it, the SDK has no base URL setting of its own. */
-    public TwilioRestClient restClient(String accountSid, String authToken) {
-        return new TwilioRestClient.Builder(accountSid, authToken)
-            .accountSid(accountSid)
-            .build();
+    public TwilioRestClient restClient(String accountSid, String authToken, ProxySupport.Rendered rProxy) {
+        var builder = new TwilioRestClient.Builder(accountSid, authToken)
+            .accountSid(accountSid);
+
+        if (rProxy != null) {
+            builder.httpClient(ProxySupport.twilioClient(rProxy));
+        }
+
+        return builder.build();
     }
 
     private Optional<String> renderedBody(RunContext runContext) throws Exception {

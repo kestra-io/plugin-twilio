@@ -40,7 +40,7 @@ public final class TwilioStub {
             .build();
 
         T spied = spy(task);
-        doReturn(client).when(spied).restClient(anyString(), anyString());
+        doReturn(client).when(spied).restClient(anyString(), anyString(), any());
 
         return spied;
     }
