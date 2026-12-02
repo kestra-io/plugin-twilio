@@ -211,7 +211,7 @@ public class SendGridMailSend extends Task implements RunnableTask<SendGridMailS
             Without a proxy, the JVM proxy settings are not used.
             """
     )
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
     @Override

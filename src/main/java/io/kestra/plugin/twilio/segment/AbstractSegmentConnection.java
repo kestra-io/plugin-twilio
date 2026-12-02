@@ -55,7 +55,7 @@ public abstract class AbstractSegmentConnection extends Task {
             Set `type: HTTP` together with `address` and `port`, the default type is `DIRECT`.
             """
     )
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     protected ProxyConfiguration proxy;
 
     protected <T> HttpResponse<T> request(RunContext runContext, String method, String path, Object body, Class<T> responseType)

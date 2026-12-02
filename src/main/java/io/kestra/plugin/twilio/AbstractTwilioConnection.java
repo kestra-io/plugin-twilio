@@ -42,7 +42,7 @@ public abstract class AbstractTwilioConnection extends Task {
             Set `type: HTTP` together with `address` and `port`, the default type is `DIRECT`.
             """
     )
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     protected ProxyConfiguration proxy;
 
     protected HttpConfiguration httpClientConfigurationWithOptions(RunContext runContext) throws IllegalVariableEvaluationException {
