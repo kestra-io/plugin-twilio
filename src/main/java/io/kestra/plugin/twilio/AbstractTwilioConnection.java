@@ -9,6 +9,7 @@ import java.util.Map;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.http.client.configurations.TimeoutConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
@@ -32,8 +33,22 @@ public abstract class AbstractTwilioConnection extends Task {
     @PluginProperty(dynamic = true, group = "advanced")
     protected RequestOptions options;
 
-    protected HttpConfiguration httpClientConfigurationWithOptions() throws IllegalVariableEvaluationException {
-        HttpConfiguration.HttpConfigurationBuilder configuration = HttpConfiguration.builder();
+    @Schema(
+        title = "Proxy",
+        description = """
+            Optional HTTP proxy used for the calls made by this task, with Basic authentication when `username` and `password` are set.
+            An explicit proxy takes precedence over system proxy settings.
+            SMS, MMS and RCS tasks only support HTTP proxies (`type: SOCKS` is rejected).
+            Set `type: HTTP` together with `address` and `port`, the default type is `DIRECT`.
+            """
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
+    protected HttpConfiguration httpClientConfigurationWithOptions(RunContext runContext) throws IllegalVariableEvaluationException {
+        ProxySupport.validate(runContext, this.proxy);
+
+        var configuration = HttpConfiguration.builder().proxy(this.proxy);
 
         if (this.options != null) {
 

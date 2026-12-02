@@ -120,7 +120,7 @@ public class TwilioAlert extends AbstractTwilioConnection implements io.kestra.c
     public VoidOutput run(RunContext runContext) throws Exception {
         String url = runContext.render(this.url);
 
-        try (HttpClient client = new HttpClient(runContext, super.httpClientConfigurationWithOptions())) {
+        try (var client = new HttpClient(runContext, super.httpClientConfigurationWithOptions(runContext))) {
             String payload = runContext.render(this.payload).as(String.class).orElse(null);
             String authHeader = Base64.getEncoder().encodeToString(
                 (runContext.render(accountSID) + ":" + runContext.render(authToken)).getBytes(StandardCharsets.UTF_8)

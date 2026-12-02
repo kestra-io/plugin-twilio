@@ -10,10 +10,12 @@ import io.kestra.core.http.*;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.http.client.HttpClientException;
 import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
+import io.kestra.plugin.twilio.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -45,8 +47,21 @@ public abstract class AbstractSegmentConnection extends Task {
     @PluginProperty(group = "advanced")
     protected Property<String> uri = Property.ofValue(BASE_URL);
 
+    @Schema(
+        title = "Proxy",
+        description = """
+            Optional HTTP proxy used for the calls made by this task, with Basic authentication when `username` and `password` are set.
+            An explicit proxy takes precedence over system proxy settings.
+            Set `type: HTTP` together with `address` and `port`, the default type is `DIRECT`.
+            """
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     protected <T> HttpResponse<T> request(RunContext runContext, String method, String path, Object body, Class<T> responseType)
         throws IOException, IllegalVariableEvaluationException, HttpClientException {
+        ProxySupport.validate(runContext, proxy);
+
         HttpRequest.HttpRequestBuilder builder = HttpRequest.builder()
             .uri(URI.create(runContext.render(uri).as(String.class).orElse(BASE_URL) + path))
             .method(method)
@@ -60,7 +75,7 @@ public abstract class AbstractSegmentConnection extends Task {
             builder.body(HttpRequest.JsonRequestBody.builder().content(body).build());
         }
 
-        try (HttpClient client = new HttpClient(runContext, HttpConfiguration.builder().build())) {
+        try (var client = new HttpClient(runContext, HttpConfiguration.builder().proxy(proxy).build())) {
             HttpResponse<String> response = client.request(builder.build(), String.class);
 
             return HttpResponse.<T> builder()

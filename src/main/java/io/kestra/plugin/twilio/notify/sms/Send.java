@@ -67,6 +67,29 @@ import lombok.experimental.SuperBuilder;
                     body: "Hello from Kestra."
                 """
         ),
+        @Example(
+            title = "Send an SMS through an authenticated HTTP proxy.",
+            full = true,
+            code = """
+                id: send_sms_via_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: send_sms
+                    type: io.kestra.plugin.twilio.notify.sms.Send
+                    accountSID: "{{ secret('TWILIO_ACCOUNT_SID') }}"
+                    authToken: "{{ secret('TWILIO_AUTH_TOKEN') }}"
+                    from: "{{ secret('TWILIO_FROM_NUMBER') }}"
+                    to: "+15555550100"
+                    body: "Hello from Kestra."
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: "{{ secret('PROXY_USERNAME') }}"
+                      password: "{{ secret('PROXY_PASSWORD') }}"
+                """
+        ),
     }
 )
 public class Send extends AbstractMessageSend {
