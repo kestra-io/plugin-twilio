@@ -60,7 +60,7 @@ public abstract class AbstractSegmentConnection extends Task {
 
     protected <T> HttpResponse<T> request(RunContext runContext, String method, String path, Object body, Class<T> responseType)
         throws IOException, IllegalVariableEvaluationException, HttpClientException {
-        ProxySupport.render(runContext, proxy);
+        ProxySupport.validate(runContext, proxy);
 
         HttpRequest.HttpRequestBuilder builder = HttpRequest.builder()
             .uri(URI.create(runContext.render(uri).as(String.class).orElse(BASE_URL) + path))
@@ -75,7 +75,7 @@ public abstract class AbstractSegmentConnection extends Task {
             builder.body(HttpRequest.JsonRequestBody.builder().content(body).build());
         }
 
-        try (HttpClient client = new HttpClient(runContext, HttpConfiguration.builder().proxy(proxy).build())) {
+        try (var client = new HttpClient(runContext, HttpConfiguration.builder().proxy(proxy).build())) {
             HttpResponse<String> response = client.request(builder.build(), String.class);
 
             return HttpResponse.<T> builder()

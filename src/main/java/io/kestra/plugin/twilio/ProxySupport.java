@@ -50,6 +50,11 @@ public final class ProxySupport {
         }
     }
 
+    /** Fails fast on an invalid proxy configuration; the rendered result is not needed. */
+    public static void validate(RunContext runContext, ProxyConfiguration proxy) throws IllegalVariableEvaluationException {
+        render(runContext, proxy);
+    }
+
     /** Empty when no proxy applies: like core, an empty address means no proxy. */
     public static Optional<Rendered> render(RunContext runContext, ProxyConfiguration proxy) throws IllegalVariableEvaluationException {
         if (proxy == null) {

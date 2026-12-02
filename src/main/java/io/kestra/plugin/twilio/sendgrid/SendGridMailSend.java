@@ -28,7 +28,6 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
-
 import io.kestra.plugin.twilio.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
